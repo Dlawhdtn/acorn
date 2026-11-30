@@ -17,6 +17,20 @@ const pad = (n) => String(n).padStart(2, "0");
 const t = new Date();
 $("date").value = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
 
+// 지금 보고 있는 달 (처음에는 이번 달)
+let viewYM = t.getFullYear() + "-" + pad(t.getMonth() + 1);
+
+function moveMonth(diff) {
+  let [y, m] = viewYM.split("-").map(Number);
+  m += diff;
+  if (m < 1) { m = 12; y--; }
+  if (m > 12) { m = 1; y++; }
+  viewYM = y + "-" + pad(m);
+  render();
+}
+$("prevMonth").onclick = () => moveMonth(-1);
+$("nextMonth").onclick = () => moveMonth(1);
+
 // ===== 카테고리 =====
 const CATS = {
   in: ["월급", "용돈", "부수입", "직접입력"],
@@ -130,9 +144,9 @@ function renderRules() {
 }
 
 // ===== 카테고리별 지출 =====
-function renderCats() {
+function renderCats(monthItems) {
   const totals = {};
-  items.filter(i => i.type === "out").forEach(i => {
+  monthItems.filter(i => i.type === "out").forEach(i => {
     const c = i.cat || "미분류";
     totals[c] = (totals[c] || 0) + i.amount;
   });
@@ -156,32 +170,37 @@ function renderCats() {
 
 // ===== 화면 그리기 =====
 function render() {
-  // 합계 계산
-  const sumIn = items.filter(i => i.type === "in").reduce((s, i) => s + i.amount, 0);
-  const sumOut = items.filter(i => i.type === "out").reduce((s, i) => s + i.amount, 0);
+  // 선택한 달의 내역만 골라내기
+  const monthItems = items.filter(i => i.date.startsWith(viewYM));
+  const [vy, vm] = viewYM.split("-");
+  $("monthLabel").textContent = vy + "년 " + Number(vm) + "월";
+
+  // 합계 계산 (선택한 달 기준)
+  const sumIn = monthItems.filter(i => i.type === "in").reduce((s, i) => s + i.amount, 0);
+  const sumOut = monthItems.filter(i => i.type === "out").reduce((s, i) => s + i.amount, 0);
   const total = sumIn - sumOut;
   $("sumIn").textContent = won(sumIn);
   $("sumOut").textContent = won(sumOut);
-  $("sumTotal").textContent = (total < 0 ? "🚨 " : "") + won(total);
+  $("sumTotal").textContent = (total < 0 ? "⚠️ " : "") + won(total);
   $("sumTotal").className = total < 0 ? "out" : "";
-  renderCats();
+  renderCats(monthItems);
 
   // 목록 그리기 (최신 날짜가 위로)
   const list = $("list");
   list.innerHTML = "";
-  if (items.length === 0) {
-    list.innerHTML = '<div class="empty">아직 내역이 없어요. 첫 내역을 추가해 보세요!</div>';
+  if (monthItems.length === 0) {
+    list.innerHTML = '<div class="empty">이 달에는 내역이 없어요.</div>';
     return;
   }
 
-  [...items].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).forEach(item => {
+  [...monthItems].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).forEach(item => {
     const li = document.createElement("li");
     const sign = item.type === "in" ? "+" : "−";
     li.innerHTML =
       '<div class="info"><div></div><span></span></div>' +
       '<strong class="' + item.type + '">' + sign + won(item.amount) + '</strong>' +
       '<button class="del" title="삭제">✕</button>';
-    li.querySelector(".info div").textContent = (item.rid ? "🔁 " : "") + item.memo; // 안전하게 텍스트로 넣기
+    li.querySelector(".info div").textContent = (item.rid ? "🔁 " : "") + item.memo;
     li.querySelector(".info span").textContent = item.date + " · " + (item.cat || "미분류");
     li.querySelector(".del").onclick = () => {
       items = items.filter(i => i.id !== item.id);
@@ -204,6 +223,7 @@ $("form").addEventListener("submit", (e) => {
     amount: Number($("amount").value)
   });
   save();
+  viewYM = $("date").value.slice(0, 7);   // 추가한 내역이 있는 달로 이동
   render();
   $("memo").value = "";
   $("amount").value = "";

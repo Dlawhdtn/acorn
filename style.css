@@ -213,4 +213,15 @@ select { max-width: 100%; }
 
   /* 16px 미만이면 아이폰이 입력할 때 화면을 확대해 버려요 */
   input, select, button { padding: 10px; font-size: 16px; }
+} 
+
+/* ===== 월 선택 ===== */
+.monthbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 16px;
 }
+.monthbar strong { font-size: 18px; min-width: 120px; text-align: center; }
+.monthbar button { cursor: pointer; }
