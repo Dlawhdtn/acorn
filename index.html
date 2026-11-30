@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🌰 도토리</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🌰 도토리</h1>
+
+  <!-- 합계 영역 -->
+  <section class="summary">
+		<div class="box"><small>남은 돈</small><strong id="sumTotal">0원</strong></div>
+    <div class="box"><small>들어온 돈</small><strong class="in" id="sumIn">0원</strong></div>
+    <div class="box"><small>쓴 돈</small><strong class="out" id="sumOut">0원</strong></div>
+  </section>
+
+  <!-- 입력 영역 -->
+  <form id="form">
+    <div class="row">
+      <select id="type">
+        <option value="in">수입</option>
+        <option value="out" selected>지출</option>
+      </select>
+      <input type="date" id="date" required>
+    </div>
+    <div class="row">
+      <select id="cat"></select>
+      <input type="text" id="catCustom" placeholder="카테고리 직접 입력" maxlength="10" style="display:none">
+    </div>
+    <div class="row">
+      <input type="text" id="memo" placeholder="내용 (예: 점심, 월급)" required>
+      <input type="number" id="amount" placeholder="금액" min="1" required>
+    </div>
+    <button class="add" type="submit">추가하기</button>
+  </form>
+
+  <!-- 고정 수입/지출 영역 -->
+  <details class="fixed">
+    <summary>🔁 고정 수입·지출 (매월 자동 등록)</summary>
+    <form id="ruleForm">
+      <div class="row">
+        <select id="rType">
+          <option value="in">수입</option>
+          <option value="out" selected>지출</option>
+        </select>
+        <input type="number" id="rDay" placeholder="매월 며칠?" min="1" max="31" required>
+      </div>
+      <div class="row">
+        <select id="rCat"></select>
+        <input type="text" id="rCatCustom" placeholder="카테고리 직접 입력" maxlength="10" style="display:none">
+      </div>
+      <div class="row">
+        <input type="text" id="rMemo" placeholder="내용 (예: 월급, 월세)" required>
+        <input type="number" id="rAmount" placeholder="금액" min="1" required>
+      </div>
+      <button class="add" type="submit">고정 항목 추가</button>
+      <p class="hint">해당 날짜가 되면 내역에 자동으로 추가돼요. 31일처럼 없는 날짜는 그 달 마지막 날로 등록돼요.</p>
+    </form>
+    <ul id="ruleList"></ul>
+  </details>
+
+  <!-- 카테고리별 지출 -->
+  <section class="fixed" id="catBox" style="display:none">
+    <strong>카테고리별 지출</strong>
+    <div id="catList"></div>
+  </section>
+
+  <!-- 내역 목록 -->
+  <ul id="list"></ul>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>

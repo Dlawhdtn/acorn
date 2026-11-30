@@ -1,0 +1,216 @@
+/* ===== 색상 변수 (밝은 모드 / 어두운 모드) ===== */
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  --bg: #fff5f8;            /* 페이지 배경: 아주 연한 분홍 */
+  --card: #ffffff;          /* 카드 배경 */
+  --field: #fff9fb;         /* 입력칸 배경 */
+  --text: #3b2a31;
+  --muted: #9b8791;
+  --line: #f8e1e8;          /* 테두리: 연한 분홍 */
+  --in: #2e9f77;            /* 수입: 초록 */
+  --out: #e0577b;           /* 지출: 장미색 */
+  --accent: #f7b3c6;        /* 메인 색상: 연한 분홍 */
+  --accent-text: #6b2740;   /* 분홍 버튼 위의 글자색 */
+  --shadow: 0 4px 16px rgba(233, 130, 165, 0.14);
+  --radius: 20px;           /* 카드 모서리 */
+  --radius-sm: 14px;        /* 입력칸, 버튼 모서리 */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1f1519;
+    --card: #2a1d22;
+    --field: #33242b;
+    --text: #f6e8ec;
+    --muted: #b79ba5;
+    --line: #3f2c34;
+    --in: #5fd1a0;
+    --out: #ff8fa8;
+    --accent: #f08fab;
+    --accent-text: #3a1523;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1f1519;
+  --card: #2a1d22;
+  --field: #33242b;
+  --text: #f6e8ec;
+  --muted: #b79ba5;
+  --line: #3f2c34;
+  --in: #5fd1a0;
+  --out: #ff8fa8;
+  --accent: #f08fab;
+  --accent-text: #3a1523;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* ===== 기본 ===== */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Pretendard", -apple-system, "Malgun Gothic", sans-serif;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+h1 { font-size: 24px; margin: 0 0 18px; text-align: center;	}
+
+/* ===== 카드 공통 (합계 / 입력 / 목록 / 고정 항목) ===== */
+.box,
+form,
+ul,
+.fixed {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* ===== 합계 영역 ===== */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.box { padding: 16px 10px; text-align: center; }
+.box small { color: var(--muted); display: block; margin-bottom: 6px; font-size: 13px; }
+.box strong { font-size: 17px; word-break: keep-all; }
+
+.in { color: var(--in); }
+.out { color: var(--out); }
+
+/* ===== 입력 폼 ===== */
+form {
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.row { display: flex; gap: 8px; }
+
+input, select, button {
+  font: inherit;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--text);
+  min-width: 0;
+}
+
+input { flex: 1; }
+#cat, #rCat { flex: 1; }
+
+input:focus, select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button.add {
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 0;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 12px;
+}
+
+button.add:hover { filter: brightness(0.97); }
+button.add:active { transform: scale(0.99); }
+
+/* ===== 내역 목록 ===== */
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 6px;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+li:last-child { border-bottom: 0; }
+
+.info { flex: 1; min-width: 0; }
+.info span { display: block; color: var(--muted); font-size: 12px; }
+
+.del {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.empty { padding: 24px; text-align: center; color: var(--muted); }
+
+/* ===== 고정 항목 / 카테고리별 지출 칸 ===== */
+.fixed {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.fixed summary { cursor: pointer; font-weight: 600; }
+
+/* 카드 안의 카드가 겹쳐 보이지 않도록 안쪽 폼과 목록은 테두리와 그림자를 없앰 */
+.fixed form { border: 0; box-shadow: none; padding: 0; margin: 12px 0; }
+.fixed ul { box-shadow: none; border-radius: var(--radius-sm); background: var(--field); }
+.fixed .hint { color: var(--muted); font-size: 12px; margin: 0; }
+
+.catrow {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0 4px;
+  font-size: 14px;
+}
+
+.bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 999px; background: var(--out); }
+
+/* ===== 반응형 ===== */
+
+/* 칸이 내용 때문에 카드 밖으로 밀려나지 않게 막기 */
+main { width: 100%; }
+.summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+form { grid-template-columns: minmax(0, 1fr); }
+.row > * { min-width: 0; }
+input[type="date"] { width: 100%; min-width: 0; }
+select { max-width: 100%; }
+
+/* 폰 화면 (480px 이하) */
+@media (max-width: 480px) {
+  main { padding: 16px 12px 32px; }
+  h1 { font-size: 22px; }
+
+  .summary { gap: 8px; }
+  .box { padding: 12px 6px; }
+  .box small { font-size: 12px; }
+  .box strong { font-size: 15px; }
+
+  form, .fixed { padding: 12px; }
+  .row { gap: 6px; }
+
+  /* 16px 미만이면 아이폰이 입력할 때 화면을 확대해 버려요 */
+  input, select, button { padding: 10px; font-size: 16px; }
+}
