@@ -1,3 +1,9 @@
+// ===== Supabase 연결 =====
+// Supabase 대시보드 → Project Settings → API 에서 복사해 아래에 붙여 넣으세요
+const SUPABASE_URL = "https://swkcwlebmizpvurgvehg.supabase.co";   // Project URL
+const SUPABASE_KEY = "sb_publishable_02tTMg4AyEwMEZfDITXG-g_00t3WnEW";               // anon(publishable) 키
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 // ===== 데이터 =====
 let items = [];   // 수입/지출 내역
 let rules = [];   // 고정 수입/지출 규칙
@@ -200,7 +206,7 @@ function render() {
       '<div class="info"><div></div><span></span></div>' +
       '<strong class="' + item.type + '">' + sign + won(item.amount) + '</strong>' +
       '<button class="del" title="삭제">✕</button>';
-    li.querySelector(".info div").textContent = (item.rid ? "🔁 " : "") + item.memo;
+    li.querySelector(".info div").textContent = (item.rid ? "🔁 " : "") + item.memo; // 안전하게 텍스트로 넣기
     li.querySelector(".info span").textContent = item.date + " · " + (item.cat || "미분류");
     li.querySelector(".del").onclick = () => {
       items = items.filter(i => i.id !== item.id);
@@ -257,3 +263,46 @@ $("ruleForm").addEventListener("submit", (e) => {
 applyRules();
 renderRules();
 render();
+
+// ===== 로그인 / 회원가입 =====
+// 로그인 상태에 따라 화면을 바꿔요 (로그인 전: 로그인 화면, 로그인 후: 가계부 화면)
+function showAuth(session) {
+  $("authBox").style.display = session ? "none" : "block";
+  $("app").style.display = session ? "block" : "none";
+  if (session) $("userEmail").textContent = session.user.email;
+}
+
+// 페이지를 열 때, 로그인할 때, 로그아웃할 때마다 실행돼요
+// 로그인 정보는 브라우저에 저장돼서 새로고침해도 로그인이 유지돼요
+db.auth.onAuthStateChange((event, session) => {
+  showAuth(session);
+});
+
+// 로그인
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+  $("authMsg").textContent = error ? "로그인 실패: 이메일이나 비밀번호를 확인해 주세요." : "";
+});
+
+// 회원가입
+$("signupBtn").onclick = async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if (!email || password.length < 6) {
+    $("authMsg").textContent = "이메일과 6자 이상의 비밀번호를 입력해 주세요.";
+    return;
+  }
+  const { data, error } = await db.auth.signUp({ email, password });
+  if (error) {
+    $("authMsg").textContent = "가입 실패: " + error.message;
+  } else if (!data.session) {
+    $("authMsg").textContent = "가입 완료! 이메일로 온 확인 링크를 누른 뒤 로그인해 주세요.";
+  }
+};
+
+// 로그아웃
+$("logoutBtn").onclick = () => db.auth.signOut();

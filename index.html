@@ -9,76 +9,99 @@
 <body>
 <main>
   <h1>🌰도토리🐿️</h1>
-  
-  <!-- 월 선택 -->
-<div class="monthbar">
-  <button type="button" id="prevMonth">◀</button>
-  <strong id="monthLabel"></strong>
-  <button type="button" id="nextMonth">▶</button>
-</div>
 
-  <!-- 합계 영역 -->
-  <section class="summary">
-		<div class="box"><small>남은 돈</small><strong id="sumTotal">0원</strong></div>
-    <div class="box"><small>들어온 돈</small><strong class="in" id="sumIn">0원</strong></div>
-    <div class="box"><small>쓴 돈</small><strong class="out" id="sumOut">0원</strong></div>
-  </section>
-
-  <!-- 입력 영역 -->
-  <form id="form">
-    <div class="row">
-      <select id="type">
-        <option value="in">수입</option>
-        <option value="out" selected>지출</option>
-      </select>
-      <input type="date" id="date" required>
-    </div>
-    <div class="row">
-      <select id="cat"></select>
-      <input type="text" id="catCustom" placeholder="카테고리 직접 입력" maxlength="10" style="display:none">
-    </div>
-    <div class="row">
-      <input type="text" id="memo" placeholder="내용 (예: 점심, 월급)" required>
-      <input type="number" id="amount" placeholder="금액" min="1" required>
-    </div>
-    <button class="add" type="submit">추가하기</button>
-  </form>
-
-  <!-- 고정 수입/지출 영역 -->
-  <details class="fixed">
-    <summary>🔁 고정 수입·지출 (매월 자동 등록)</summary>
-    <form id="ruleForm">
+  <!-- 로그인 전: 로그인 / 회원가입 화면 -->
+  <div id="authBox" style="display:none">
+    <form id="authForm">
+      <input type="email" id="email" placeholder="이메일" required>
+      <input type="password" id="password" placeholder="비밀번호 (6자 이상)" minlength="6" required>
       <div class="row">
-        <select id="rType">
+        <button class="add" type="submit">로그인</button>
+        <button class="add" type="button" id="signupBtn">회원가입</button>
+      </div>
+      <p class="hint" id="authMsg"></p>
+    </form>
+  </div>
+
+  <!-- 로그인 후: 가계부 화면 -->
+  <div id="app" style="display:none">
+    <div class="userbar">
+      <span id="userEmail"></span>
+      <button type="button" id="logoutBtn">로그아웃</button>
+    </div>
+
+    <!-- 월 선택 -->
+    <div class="monthbar">
+      <button type="button" id="prevMonth">◀</button>
+      <strong id="monthLabel"></strong>
+      <button type="button" id="nextMonth">▶</button>
+    </div>
+
+    <!-- 합계 영역 -->
+    <section class="summary">
+      <div class="box"><small>남은 돈</small><strong id="sumTotal">0원</strong></div>
+      <div class="box"><small>들어온 돈</small><strong class="in" id="sumIn">0원</strong></div>
+      <div class="box"><small>쓴 돈</small><strong class="out" id="sumOut">0원</strong></div>
+    </section>
+
+    <!-- 입력 영역 -->
+    <form id="form">
+      <div class="row">
+        <select id="type">
           <option value="in">수입</option>
           <option value="out" selected>지출</option>
         </select>
-        <input type="number" id="rDay" placeholder="매월 며칠?" min="1" max="31" required>
+        <input type="date" id="date" required>
       </div>
       <div class="row">
-        <select id="rCat"></select>
-        <input type="text" id="rCatCustom" placeholder="카테고리 직접 입력" maxlength="10" style="display:none">
+        <select id="cat"></select>
+        <input type="text" id="catCustom" placeholder="카테고리 직접 입력" maxlength="10" style="display:none">
       </div>
       <div class="row">
-        <input type="text" id="rMemo" placeholder="내용 (예: 월급, 월세)" required>
-        <input type="number" id="rAmount" placeholder="금액" min="1" required>
+        <input type="text" id="memo" placeholder="내용 (예: 점심, 월급)" required>
+        <input type="number" id="amount" placeholder="금액" min="1" required>
       </div>
-      <button class="add" type="submit">고정 항목 추가</button>
-      <p class="hint">해당 날짜가 되면 내역에 자동으로 추가돼요. 31일처럼 없는 날짜는 그 달 마지막 날로 등록돼요.</p>
+      <button class="add" type="submit">추가하기</button>
     </form>
-    <ul id="ruleList"></ul>
-  </details>
 
-  <!-- 카테고리별 지출 -->
-  <section class="fixed" id="catBox" style="display:none">
-    <strong>카테고리별 지출</strong>
-    <div id="catList"></div>
-  </section>
+    <!-- 고정 수입/지출 영역 -->
+    <details class="fixed">
+      <summary>🔁 고정 수입·지출 (매월 자동 등록)</summary>
+      <form id="ruleForm">
+        <div class="row">
+          <select id="rType">
+            <option value="in">수입</option>
+            <option value="out" selected>지출</option>
+          </select>
+          <input type="number" id="rDay" placeholder="매월 며칠?" min="1" max="31" required>
+        </div>
+        <div class="row">
+          <select id="rCat"></select>
+          <input type="text" id="rCatCustom" placeholder="카테고리 직접 입력" maxlength="10" style="display:none">
+        </div>
+        <div class="row">
+          <input type="text" id="rMemo" placeholder="내용 (예: 월급, 월세)" required>
+          <input type="number" id="rAmount" placeholder="금액" min="1" required>
+        </div>
+        <button class="add" type="submit">고정 항목 추가</button>
+        <p class="hint">해당 날짜가 되면 내역에 자동으로 추가돼요. 31일처럼 없는 날짜는 그 달 마지막 날로 등록돼요.</p>
+      </form>
+      <ul id="ruleList"></ul>
+    </details>
 
-  <!-- 내역 목록 -->
-  <ul id="list"></ul>
+    <!-- 카테고리별 지출 -->
+    <section class="fixed" id="catBox" style="display:none">
+      <strong>카테고리별 지출</strong>
+      <div id="catList"></div>
+    </section>
+
+    <!-- 내역 목록 -->
+    <ul id="list"></ul>
+  </div>
 </main>
 
+<!-- supabase-js는 script.js보다 먼저 불러와야 해요 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
