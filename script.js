@@ -5,13 +5,12 @@ const SUPABASE_KEY = "sb_publishable_02tTMg4AyEwMEZfDITXG-g_00t3WnEW";          
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // ===== 데이터 =====
-let items = [];   // 수입/지출 내역
-let rules = [];   // 고정 수입/지출 규칙
-const KEY = "gagyebu-items";
+let items = [];   // 수입/지출 내역 (Supabase transactions 테이블에서 불러와요)
+let rules = [];   // 고정 수입/지출 규칙 (아직은 브라우저에 저장해요)
+let loading = false;   // 내역을 불러오는 중이면 true
 const RKEY = "gagyebu-rules";
 
-// 저장된 데이터 불러오기 (실패해도 빈 목록으로 시작)
-try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { items = []; }
+// 저장된 고정 항목 불러오기 (실패해도 빈 목록으로 시작)
 try { rules = JSON.parse(localStorage.getItem(RKEY)) || []; } catch (e) { rules = []; }
 
 // ===== 도구 함수 =====
@@ -84,18 +83,106 @@ setupCat($("cat"), $("catCustom"), $("type"));
 setupCat($("rCat"), $("rCatCustom"), $("rType"));
 
 // ===== 저장 =====
+// 고정 항목 규칙만 브라우저에 저장해요 (내역은 Supabase에 저장돼요)
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {}
   try { localStorage.setItem(RKEY, JSON.stringify(rules)); } catch (e) {}
+}
+
+// ===== 버튼 잠그기 =====
+// 저장하는 동안 버튼을 잠그고 글자를 "저장 중..."으로 바꿨다가,
+// 끝나면(성공하든 실패하든) 원래대로 돌려놔요
+async function withSaving(btn, work) {
+  const label = btn.textContent;   // 원래 글자 기억해 두기
+  btn.disabled = true;
+  btn.textContent = "저장 중...";
+  try {
+    await work();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+// ===== Supabase에서 내역 불러오기 =====
+async function loadItems() {
+  loading = true;   // 불러오는 동안 목록에 "불러오는 중"을 보여줘요
+  render();
+
+  try {
+    const { data, error } = await db
+      .from("transactions")
+      .select("id, date, type, category, description, amount, created_at")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      alert("내역 불러오기 실패: " + error.message);
+      return;
+    }
+
+    // 테이블 컬럼 이름을 화면 코드가 쓰는 이름으로 바꿔 담아요 (description → memo, category → cat)
+    items = data.map(r => ({
+      id: r.id,
+      type: r.type,
+      date: r.date,
+      cat: r.category,
+      memo: r.description,
+      amount: r.amount,
+      created: r.created_at
+    }));
+  } finally {
+    loading = false;   // 성공하든 실패하든 "불러오는 중"은 숨겨요
+    render();
+  }
+}
+
+// 로그아웃하면 화면의 내역을 비워요
+function clearItems() {
+  items = [];
+  loading = false;
+  render();
+}
+
+// ===== Supabase에서 내역 지우기 =====
+
+// 내역 하나 지우기 (그 내역의 id로 지워요)
+async function deleteItem(id) {
+  const { error } = await db.from("transactions").delete().eq("id", id);
+  if (error) {
+    alert("내역 삭제 실패: " + error.message);
+    return;
+  }
+  await loadItems();   // 지운 뒤 다시 불러오기
+}
+
+// 전체 지우기 (로그인한 사용자의 내역만 지워요)
+async function deleteAllItems() {
+  if (!currentUserId) {
+    alert("로그인이 필요해요.");
+    return;
+  }
+  if (items.length === 0) {
+    alert("지울 내역이 없어요.");
+    return;
+  }
+  if (!confirm("내 모든 내역을 지울까요? 되돌릴 수 없어요.")) return;
+
+  const { error } = await db.from("transactions").delete().eq("user_id", currentUserId);
+  if (error) {
+    alert("전체 삭제 실패: " + error.message);
+    return;
+  }
+  await loadItems();   // 지운 뒤 다시 불러오기
 }
 
 // ===== 고정 항목 =====
 
-// 고정 항목 중 아직 등록되지 않은 달의 내역을 자동으로 추가
-function applyRules() {
+// 고정 항목 중 아직 등록되지 않은 달의 내역을 Supabase에 자동으로 추가
+async function applyRules() {
   const now = new Date();
   const today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
-  let changed = false;
+  const newRows = [];   // Supabase에 넣을 내역
+  const marks = [];     // 등록 완료로 표시할 [규칙, 년-월]
 
   rules.forEach(r => {
     let [y, m] = r.start.split("-").map(Number);
@@ -105,24 +192,30 @@ function applyRules() {
       const date = ym + "-" + pad(Math.min(r.day, lastDay));
       if (date > today) break;
       if (!r.done.includes(ym)) {
-        items.push({
-          id: Date.now() + Math.random(),
-          type: r.type,
+        newRows.push({
           date: date,
-          cat: r.cat,
-          memo: r.memo,
-          amount: r.amount,
-          rid: r.id
+          type: r.type,
+          category: r.cat || "기타",
+          description: r.memo,
+          amount: r.amount
         });
-        r.done.push(ym);
-        changed = true;
+        marks.push([r, ym]);
       }
       m++;
       if (m > 12) { m = 1; y++; }
     }
   });
 
-  if (changed) save();
+  if (newRows.length === 0) return;
+
+  const { error } = await db.from("transactions").insert(newRows);
+  if (error) {
+    alert("고정 항목 등록 실패: " + error.message);
+    return;   // 실패하면 등록 완료로 표시하지 않아서 다음에 다시 시도해요
+  }
+
+  marks.forEach(([r, ym]) => r.done.push(ym));
+  save();
 }
 
 // 고정 항목 목록 그리기
@@ -191,76 +284,102 @@ function render() {
   $("sumTotal").className = total < 0 ? "out" : "";
   renderCats(monthItems);
 
-  // 목록 그리기 (최신 날짜가 위로)
+  // 목록 그리기 (최신 날짜가 위로, 같은 날짜는 나중에 추가한 게 위로)
   const list = $("list");
   list.innerHTML = "";
+
+  // 불러오는 중에는 "내역이 없어요" 대신 불러오는 중이라고 보여줘요
+  if (loading) {
+    list.innerHTML = '<div class="empty">⏳ 불러오는 중...</div>';
+    return;
+  }
+
   if (monthItems.length === 0) {
     list.innerHTML = '<div class="empty">이 달에는 내역이 없어요.</div>';
     return;
   }
 
-  [...monthItems].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).forEach(item => {
+  [...monthItems].sort((a, b) => b.date.localeCompare(a.date) || b.created.localeCompare(a.created)).forEach(item => {
     const li = document.createElement("li");
     const sign = item.type === "in" ? "+" : "−";
     li.innerHTML =
       '<div class="info"><div></div><span></span></div>' +
       '<strong class="' + item.type + '">' + sign + won(item.amount) + '</strong>' +
       '<button class="del" title="삭제">✕</button>';
-    li.querySelector(".info div").textContent = (item.rid ? "🔁 " : "") + item.memo; // 안전하게 텍스트로 넣기
+    li.querySelector(".info div").textContent = item.memo; // 안전하게 텍스트로 넣기
     li.querySelector(".info span").textContent = item.date + " · " + (item.cat || "미분류");
-    li.querySelector(".del").onclick = () => {
-      items = items.filter(i => i.id !== item.id);
-      save();
-      render();
-    };
+    li.querySelector(".del").onclick = () => deleteItem(item.id);
     list.appendChild(li);
   });
 }
 
 // ===== 이벤트: 내역 추가 =====
-$("form").addEventListener("submit", (e) => {
+$("form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  items.push({
-    id: Date.now(),
-    type: $("type").value,
-    date: $("date").value,
-    cat: catValue($("cat"), $("catCustom")),
-    memo: $("memo").value.trim(),
-    amount: Number($("amount").value)
+
+  // 저장하는 동안 "추가하기" 버튼을 잠그고 "저장 중..."으로 바꿔요
+  await withSaving($("form").querySelector(".add"), async () => {
+    try {
+      // user_id는 Supabase가 로그인한 사용자 id로 자동으로 채워요
+      const { error } = await db.from("transactions").insert({
+        date: $("date").value,
+        type: $("type").value,
+        category: catValue($("cat"), $("catCustom")),
+        description: $("memo").value.trim(),
+        amount: Number($("amount").value)
+      });
+
+      if (error) {
+        alert("내역 추가 실패: " + error.message);
+        return;
+      }
+
+      viewYM = $("date").value.slice(0, 7);   // 추가한 내역이 있는 달로 이동
+      await loadItems();                      // 추가한 뒤 다시 불러오기
+      $("memo").value = "";
+      $("amount").value = "";
+      $("memo").focus();
+    } catch (err) {
+      alert("내역 추가 실패: " + err.message);   // 인터넷 문제 등 예상 못 한 에러
+    }
   });
-  save();
-  viewYM = $("date").value.slice(0, 7);   // 추가한 내역이 있는 달로 이동
-  render();
-  $("memo").value = "";
-  $("amount").value = "";
-  $("memo").focus();
 });
 
 // ===== 이벤트: 고정 항목 추가 =====
-$("ruleForm").addEventListener("submit", (e) => {
+$("ruleForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const now = new Date();
-  rules.push({
-    id: Date.now(),
-    type: $("rType").value,
-    day: Number($("rDay").value),
-    cat: catValue($("rCat"), $("rCatCustom")),
-    memo: $("rMemo").value.trim(),
-    amount: Number($("rAmount").value),
-    start: now.getFullYear() + "-" + pad(now.getMonth() + 1),
-    done: []
+
+  // 고정 항목도 Supabase에 내역을 저장하므로 같은 방식으로 버튼을 잠가요
+  await withSaving($("ruleForm").querySelector(".add"), async () => {
+    try {
+      const now = new Date();
+      rules.push({
+        id: Date.now(),
+        type: $("rType").value,
+        day: Number($("rDay").value),
+        cat: catValue($("rCat"), $("rCatCustom")),
+        memo: $("rMemo").value.trim(),
+        amount: Number($("rAmount").value),
+        start: now.getFullYear() + "-" + pad(now.getMonth() + 1),
+        done: []
+      });
+      save();
+      renderRules();
+      await applyRules();
+      await loadItems();
+      $("rMemo").value = "";
+      $("rAmount").value = "";
+      $("rDay").value = "";
+    } catch (err) {
+      alert("고정 항목 추가 실패: " + err.message);
+    }
   });
-  applyRules();
-  save();
-  renderRules();
-  render();
-  $("rMemo").value = "";
-  $("rAmount").value = "";
-  $("rDay").value = "";
 });
 
+// ===== 이벤트: 전체 지우기 =====
+$("clearAll").onclick = deleteAllItems;
+
 // ===== 시작 =====
-applyRules();
 renderRules();
 render();
 
@@ -272,10 +391,29 @@ function showAuth(session) {
   if (session) $("userEmail").textContent = session.user.email;
 }
 
+// 로그인하면 고정 항목을 등록하고 내 내역을 불러와요
+async function startApp() {
+  await applyRules();
+  await loadItems();
+}
+
 // 페이지를 열 때, 로그인할 때, 로그아웃할 때마다 실행돼요
 // 로그인 정보는 브라우저에 저장돼서 새로고침해도 로그인이 유지돼요
+let currentUserId = null;
 db.auth.onAuthStateChange((event, session) => {
   showAuth(session);
+
+  const uid = session ? session.user.id : null;
+  if (uid === currentUserId) return;   // 같은 사용자면 다시 불러오지 않아요
+  currentUserId = uid;
+
+  if (uid) {
+    loading = true;            // 화면이 먼저 뜨는 순간부터 "불러오는 중"으로 보여줘요
+    render();
+    setTimeout(startApp, 0);   // 로그인: 내 내역 불러오기
+  } else {
+    clearItems();              // 로그아웃: 화면의 내역 비우기
+  }
 });
 
 // 로그인
